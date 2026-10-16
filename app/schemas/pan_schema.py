@@ -26,7 +26,19 @@ class PanCreate(BaseModel):
 
 class PanUpdate(BaseModel):
     display_name: Optional[str] = Field(None, max_length=100)
+    pan: Optional[str] = Field(None, min_length=10, max_length=10)
     is_active: Optional[bool] = None
+
+    @field_validator("pan")
+    def validate_pan_format(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        norm = v.strip().upper()
+        if not norm:
+            return None
+        if not PAN_REGEX.match(norm):
+            raise ValueError("PAN must match valid Indian PAN format (5 letters, 4 numbers, 1 letter, e.g. ABCDE1234F).")
+        return norm
 
 class PanResponse(BaseModel):
     id: int

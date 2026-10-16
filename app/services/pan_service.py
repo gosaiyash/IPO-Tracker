@@ -57,6 +57,7 @@ class PanService:
 
     @staticmethod
     def update_profile(db: Session, profile_id: int, display_name: Optional[str] = None,
+                       pan: Optional[str] = None,
                        is_active: Optional[bool] = None) -> PanProfile:
         profile = PanService.get_profile_by_id(db, profile_id)
         if not profile:
@@ -64,6 +65,21 @@ class PanService:
             
         if display_name is not None:
             profile.display_name = display_name.strip() if display_name else None
+
+        if pan is not None and pan.strip():
+            norm_pan = pan.strip().upper()
+            encrypted_pan, fingerprint, masked_pan = encryption_service.encrypt_pan(norm_pan)
+            # Check duplicate against OTHER profiles
+            existing = db.query(PanProfile).filter(
+                PanProfile.pan_fingerprint == fingerprint,
+                PanProfile.id != profile_id
+            ).first()
+            if existing:
+                raise ValueError(f"Another profile with PAN ending in ...{masked_pan[-4:]} already exists ('{existing.display_name or 'Unnamed'}').")
+            profile.encrypted_pan = encrypted_pan
+            profile.pan_fingerprint = fingerprint
+            profile.masked_pan = masked_pan
+
         if is_active is not None:
             profile.is_active = is_active
             

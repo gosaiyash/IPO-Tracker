@@ -83,10 +83,34 @@ def test_pan_crud_workflow(client, auth_headers):
     assert len(profiles) >= 1
     assert any(p["id"] == profile_id for p in profiles)
 
-    # 4. Update PAN profile
+    # 4. Update PAN profile display name
     patch_res = client.patch(f"/api/pans/{profile_id}", json={"display_name": "Renamed Trader"}, headers=auth_headers)
     assert patch_res.status_code == 200
     assert patch_res.json()["display_name"] == "Renamed Trader"
+
+    # 4b. Update PAN number itself
+    patch_pan_res = client.patch(
+        f"/api/pans/{profile_id}",
+        json={"pan": "XYZPK9876Q", "is_active": False},
+        headers=auth_headers
+    )
+    assert patch_pan_res.status_code == 200
+    updated_data = patch_pan_res.json()
+    assert updated_data["masked_pan"] == "XYZPK••••Q"
+    assert updated_data["is_active"] is False
+
+    # 4c. Create a second profile and test duplicate PAN check on update
+    p2_res = client.post("/api/pans", json={"display_name": "Second Trader", "pan": "ABCDE1234F"}, headers=auth_headers)
+    assert p2_res.status_code == 201
+    p2_id = p2_res.json()["id"]
+
+    # Try updating profile_id's PAN to ABCDE1234F (which p2 now has)
+    dup_edit = client.patch(f"/api/pans/{profile_id}", json={"pan": "ABCDE1234F"}, headers=auth_headers)
+    assert dup_edit.status_code == 400
+    assert "already exists" in dup_edit.json()["detail"]
+
+    # Cleanup p2
+    client.delete(f"/api/pans/{p2_id}", headers=auth_headers)
 
     # 5. Delete PAN profile
     del_res = client.delete(f"/api/pans/{profile_id}", headers=auth_headers)

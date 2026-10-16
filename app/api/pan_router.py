@@ -35,11 +35,14 @@ def update_pan(profile_id: int, payload: PanUpdate, db: Session = Depends(get_db
             db,
             profile_id=profile_id,
             display_name=payload.display_name,
+            pan=payload.pan,
             is_active=payload.is_active
         )
         return profile
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        msg = str(e)
+        code = status.HTTP_404_NOT_FOUND if "not found" in msg.lower() else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(status_code=code, detail=msg)
 
 @router.delete("/{profile_id}")
 def delete_pan(profile_id: int, db: Session = Depends(get_db)):

@@ -343,28 +343,35 @@
 
   <!-- MODALS -->
 
-  <!-- Modal 1: Add PAN Profile -->
+  <!-- Modal 1: Add/Edit PAN Profile -->
   <div class="modal-overlay" id="modal-pan-overlay">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Add PAN Profile</h3>
+        <h3 id="modal-pan-title">Add PAN Profile</h3>
         <button class="modal-close" id="modal-pan-close">&times;</button>
       </div>
       <form id="form-add-pan">
+        <input type="hidden" id="pan-edit-id" value="">
         <div class="modal-body">
           <div class="form-group">
-            <label for="pan-input-name">Profile Display Name (Optional)</label>
+            <label for="pan-input-name">Profile Display Name</label>
             <input type="text" id="pan-input-name" class="form-control" placeholder="e.g. My PAN, Family Member 1" maxlength="100">
           </div>
           <div class="form-group">
-            <label for="pan-input-pan">Permanent Account Number (PAN) *</label>
+            <label for="pan-input-pan" id="pan-label-pan">Permanent Account Number (PAN) *</label>
             <input type="text" id="pan-input-pan" class="form-control mono-text uppercase-input" placeholder="ABCDE1234F" maxlength="10" required>
-            <small class="form-help">Must be 10 characters: 5 letters, 4 numbers, 1 letter. Will be encrypted immediately.</small>
+            <small class="form-help" id="pan-help-text">Must be 10 characters: 5 letters, 4 numbers, 1 letter. Will be encrypted immediately.</small>
+          </div>
+          <div class="form-group" id="pan-active-group" style="display: none;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; text-transform: none; font-size: 0.9rem;">
+              <input type="checkbox" id="pan-input-active" checked>
+              <span>Active Profile (Available for IPO checks)</span>
+            </label>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" id="btn-cancel-pan">Cancel</button>
-          <button type="submit" class="btn btn-primary">Encrypt & Save Profile</button>
+          <button type="submit" class="btn btn-primary" id="btn-pan-submit">Encrypt & Save Profile</button>
         </div>
       </form>
     </div>
