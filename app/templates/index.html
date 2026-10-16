@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IPO Tracker — Personal Allotment Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h2>IPO Tracker</h2>
+          <span class="badge badge-accent">Local-First</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <span>Dashboard & IPOs</span>
+        </button>
+        <button class="nav-item" data-tab="pans">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+          <span>PAN Profiles</span>
+          <span class="nav-badge" id="nav-pan-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="active-batch" id="nav-active-batch">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          <span>Active Batch</span>
+          <span class="live-dot" id="batch-live-dot" style="display: none;"></span>
+        </button>
+        <button class="nav-item" data-tab="history">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"></path><circle cx="12" cy="12" r="9"></circle></svg>
+          <span>History & Export</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="security-indicator">
+          <span class="status-dot online"></span>
+          <span>Bound to 127.0.0.1 (Loopback)</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="page-title">Dashboard</h1>
+          <p id="page-subtitle">Track and verify IPO allotment across KFintech and MUFG Intime</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" id="btn-refresh-ipos">
+            <svg class="spin-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            <span id="refresh-btn-text">Refresh IPO List</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Content Views -->
+      <div class="content-body">
+        
+        <!-- View 1: Dashboard & IPO Cards -->
+        <section class="tab-pane active" id="pane-dashboard">
+          <!-- Refresh Info Banner -->
+          <div class="info-card" id="refresh-status-banner">
+            <div class="registrar-sync-status">
+              <div class="sync-item" id="kfin-sync-item">
+                <span class="sync-badge">KFin Technologies</span>
+                <span class="sync-time" id="kfin-last-sync">Last refreshed: Not yet synced</span>
+              </div>
+              <div class="sync-divider"></div>
+              <div class="sync-item" id="mufg-sync-item">
+                <span class="sync-badge">MUFG Intime</span>
+                <span class="sync-time" id="mufg-last-sync">Last refreshed: Not yet synced</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls Bar -->
+          <div class="filter-bar">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="ipo-search-input" placeholder="Search available IPOs by name...">
+            </div>
+            <div class="filter-controls">
+              <select id="ipo-registrar-filter" class="form-select">
+                <option value="">All Registrars</option>
+                <option value="1">KFin Technologies</option>
+                <option value="2">MUFG Intime</option>
+              </select>
+              <select id="ipo-sort-select" class="form-select">
+                <option value="recent">Most Recently Refreshed</option>
+                <option value="name">IPO Name (A–Z)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- IPO Cards Grid -->
+          <div class="ipo-grid" id="ipo-cards-container">
+            <!-- Rendered by JS -->
+            <div class="empty-state">
+              <div class="empty-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              </div>
+              <h3>No IPO Listings Loaded</h3>
+              <p>Click "Refresh IPO List" above to retrieve live IPO options from KFintech and MUFG Intime.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: PAN Profiles -->
+        <section class="tab-pane" id="pane-pans">
+          <div class="section-header">
+            <div>
+              <h2>PAN Profiles</h2>
+              <p class="text-muted">Securely encrypted with AES-256-GCM and Windows DPAPI. Only masked PANs are ever displayed.</p>
+            </div>
+            <button class="btn btn-primary" id="btn-add-pan">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Add PAN Profile</span>
+            </button>
+          </div>
+
+          <div class="card pan-table-card">
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Display Name</th>
+                    <th>Masked PAN</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="pan-table-body">
+                  <!-- Rendered by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 3: Active Batch / Realtime Progress -->
+        <section class="tab-pane" id="pane-active-batch">
+          <div class="batch-header-card" id="batch-card-summary">
+            <div class="batch-info-left">
+              <div class="batch-title-row">
+                <span class="badge badge-accent" id="batch-registrar-badge">Registrar</span>
+                <h2 id="batch-ipo-name">Select an IPO to check allotment</h2>
+              </div>
+              <p class="text-muted" id="batch-meta-text">Batch ID: <span id="batch-id-text" class="mono-text">—</span></p>
+            </div>
+            <div class="batch-controls" id="batch-actions-bar" style="display: none;">
+              <button class="btn btn-outline" id="btn-batch-pause">Pause</button>
+              <button class="btn btn-danger" id="btn-batch-cancel">Cancel Batch</button>
+            </div>
+          </div>
+
+          <!-- Metrics Row -->
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <span class="metric-label">Total Jobs</span>
+              <span class="metric-value" id="metric-total">0</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Completed</span>
+              <span class="metric-value text-success" id="metric-completed">0</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Remaining</span>
+              <span class="metric-value text-muted" id="metric-remaining">0</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Failed / Challenges</span>
+              <span class="metric-value text-danger" id="metric-failed">0</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Elapsed Time</span>
+              <span class="metric-value mono-text" id="metric-elapsed">0.0s</span>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="progress-section card">
+            <div class="progress-bar-wrapper">
+              <div class="progress-bar-fill" id="batch-progress-bar" style="width: 0%;"></div>
+            </div>
+            <div class="progress-status-row">
+              <span id="batch-current-job-text">Ready</span>
+              <span id="batch-progress-percent" class="mono-text">0%</span>
+            </div>
+          </div>
+
+          <!-- Live Results Table -->
+          <div class="card results-table-card">
+            <div class="card-header">
+              <h3>Batch Results</h3>
+              <div class="filter-pills" id="batch-status-filters">
+                <button class="pill active" data-filter="ALL">All</button>
+                <button class="pill" data-filter="ALLOTTED">Allotted</button>
+                <button class="pill" data-filter="NOT_ALLOTTED">Not Allotted</button>
+                <button class="pill" data-filter="CHECK_FAILED">Failed</button>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Profile</th>
+                    <th>Masked PAN</th>
+                    <th>Result Status</th>
+                    <th>Details</th>
+                    <th>Checked At</th>
+                  </tr>
+                </thead>
+                <tbody id="batch-results-tbody">
+                  <!-- Rendered by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 4: History & Export -->
+        <section class="tab-pane" id="pane-history">
+          <div class="section-header">
+            <div>
+              <h2>Allotment History</h2>
+              <p class="text-muted">Browse historical checks and export records with masked PANs.</p>
+            </div>
+            <button class="btn btn-secondary" id="btn-export-csv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          <div class="card history-table-card">
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Checked At</th>
+                    <th>IPO Name</th>
+                    <th>Registrar</th>
+                    <th>Profile</th>
+                    <th>Masked PAN</th>
+                    <th>Status</th>
+                    <th>Details</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-tbody">
+                  <!-- Rendered by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 5: Settings -->
+        <section class="tab-pane" id="pane-settings">
+          <div class="section-header">
+            <div>
+              <h2>Application Settings</h2>
+              <p class="text-muted">Configure automation cooldowns, diagnostic mode, and local security.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <!-- Cooldown Card -->
+            <div class="card setting-card">
+              <h3>Automation & Cooldowns</h3>
+              <p class="text-muted">Polite delays between consecutive registrar lookups to avoid triggering rate limits.</p>
+              
+              <div class="form-group">
+                <label for="setting-cooldown-min">Minimum Cooldown Delay (seconds)</label>
+                <input type="number" id="setting-cooldown-min" class="form-control" step="0.5" min="1.0" max="30.0">
+              </div>
+
+              <div class="form-group">
+                <label for="setting-cooldown-max">Maximum Cooldown Delay (seconds)</label>
+                <input type="number" id="setting-cooldown-max" class="form-control" step="0.5" min="2.0" max="60.0">
+              </div>
+
+              <div class="form-group">
+                <label for="setting-batch-pause">Pause Between Batches (seconds)</label>
+                <input type="number" id="setting-batch-pause" class="form-control" step="1.0" min="5.0" max="120.0">
+              </div>
+
+              <div class="form-group checkbox-group">
+                <label class="custom-checkbox">
+                  <input type="checkbox" id="setting-headless">
+                  <span class="checkmark"></span>
+                  <span>Headless Browser Mode (uncheck to show visible Chromium window for diagnostics)</span>
+                </label>
+              </div>
+
+              <button class="btn btn-primary" id="btn-save-settings">Save Settings</button>
+            </div>
+
+            <!-- Local Security & Encryption Card -->
+            <div class="card setting-card">
+              <h3>Local Data Protection</h3>
+              <p class="text-muted">Personal use mode: Password requirement is disabled. PAN values are encrypted at rest with hardware-backed Windows DPAPI.</p>
+
+              <div class="security-meta-box">
+                <h4>Encryption & Key Storage Status</h4>
+                <ul>
+                  <li><strong>Engine:</strong> AES-256-GCM (Authenticated AEAD)</li>
+                  <li><strong>Key Storage:</strong> Windows DPAPI (Local User Master Key)</li>
+                  <li><strong>Duplicate Prevention:</strong> Keyed HMAC-SHA256 Fingerprint</li>
+                  <li><strong>Binding:</strong> Strictly bound to 127.0.0.1 (Loopback)</li>
+                  <li><strong>Access Mode:</strong> Passwordless Local Personal Use</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- Modal 1: Add PAN Profile -->
+  <div class="modal-overlay" id="modal-pan-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Add PAN Profile</h3>
+        <button class="modal-close" id="modal-pan-close">&times;</button>
+      </div>
+      <form id="form-add-pan">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="pan-input-name">Profile Display Name (Optional)</label>
+            <input type="text" id="pan-input-name" class="form-control" placeholder="e.g. My PAN, Family Member 1" maxlength="100">
+          </div>
+          <div class="form-group">
+            <label for="pan-input-pan">Permanent Account Number (PAN) *</label>
+            <input type="text" id="pan-input-pan" class="form-control mono-text uppercase-input" placeholder="ABCDE1234F" maxlength="10" required>
+            <small class="form-help">Must be 10 characters: 5 letters, 4 numbers, 1 letter. Will be encrypted immediately.</small>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-pan">Cancel</button>
+          <button type="submit" class="btn btn-primary">Encrypt & Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Select PANs and Confirm Allotment Check -->
+  <div class="modal-overlay" id="modal-check-overlay">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-accent" id="modal-check-registrar">Registrar</span>
+          <h3 id="modal-check-ipo-name">Check Allotment</h3>
+        </div>
+        <button class="modal-close" id="modal-check-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="pan-selection-controls">
+          <label class="custom-checkbox select-all-label">
+            <input type="checkbox" id="check-select-all" checked>
+            <span class="checkmark"></span>
+            <strong>Select All Active Profiles</strong>
+          </label>
+          <span class="selection-count" id="pan-selection-count">0 profiles selected</span>
+        </div>
+
+        <div class="pan-selection-list" id="modal-pan-checkbox-list">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="warning-callout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <div>
+            <strong>Sequential Verification:</strong>
+            <p>Checks will execute sequentially with cooldown delays. No anti-bot or CAPTCHA bypasses are attempted. A batch can be paused or cancelled at any time.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btn-cancel-check">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-start-check">
+          Start Sequential Check (<span id="btn-check-count">0</span>)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Refresh Results Summary -->
+  <div class="modal-overlay" id="modal-refresh-summary-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="refresh-summary-title">Refresh Complete</h3>
+        <button class="modal-close" id="modal-refresh-close">&times;</button>
+      </div>
+      <div class="modal-body" id="refresh-summary-body">
+        <!-- Rendered by JS -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btn-refresh-summary-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- JS Modules -->
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script src="/static/js/pans.js"></script>
+  <script src="/static/js/ipos.js"></script>
+  <script src="/static/js/checks.js"></script>
+  <script src="/static/js/history.js"></script>
+  <script src="/static/js/settings.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

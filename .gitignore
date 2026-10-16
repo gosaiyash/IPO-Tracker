@@ -1,0 +1,40 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# SQLite Database and Sensitive Keys
+data/*
+!data/.gitkeep
+*.db*
+*.sqlite*
+*.sqlite3*
+*.key*
+*.dpapi
+
+# Environment and secrets
+.env
+*.local
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Testing and cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs, screenshots, and temporary files
+*.log
+*.png
+scratch/
+scratch_*
+scratch*
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
