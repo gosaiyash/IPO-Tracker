@@ -223,7 +223,7 @@ const Checks = {
           <td><span class="mono-text">${c.masked_pan}</span></td>
           <td><span class="badge ${statusBadge}">${c.status}</span></td>
           <td><span style="font-size: 0.82rem;">${c.result_details || c.sanitized_error || '—'}</span></td>
-          <td><span class="text-muted" style="font-size: 0.8rem;">${c.checked_at ? new Date(c.checked_at).toLocaleTimeString() : 'In Queue'}</span></td>
+          <td><span class="text-muted" style="font-size: 0.8rem;">${window.formatTime(c.checked_at)}</span></td>
         </tr>
       `;
     }).join("");

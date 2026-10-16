@@ -2,9 +2,16 @@
 Pydantic schemas for PAN Profile operations.
 """
 from typing import Optional
-from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
+from datetime import datetime, timezone
+from pydantic import BaseModel, Field, field_validator, field_serializer
 from app.services.encryption_service import PAN_REGEX
+
+def serialize_utc_datetime(v: Optional[datetime]) -> Optional[str]:
+    if v is None:
+        return None
+    if v.tzinfo is None:
+        v = v.replace(tzinfo=timezone.utc)
+    return v.isoformat()
 
 class PanCreate(BaseModel):
     display_name: Optional[str] = Field(None, max_length=100)
@@ -30,3 +37,7 @@ class PanResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+    @field_serializer("created_at", "updated_at", check_fields=False)
+    def serialize_dates(self, v: Optional[datetime]) -> Optional[str]:
+        return serialize_utc_datetime(v)

@@ -5,7 +5,7 @@ Official Source: https://in.mpms.mufg.com/Initial_Offer/public-issues.html
 import time
 from typing import List, Dict, Any, Optional
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
-from app.automation.base_adapter import BaseRegistrarAdapter, DiscoveredIpo, AllotmentResult, AllotmentStatus
+from app.automation.base_adapter import BaseRegistrarAdapter, DiscoveredIpo, AllotmentResult, AllotmentStatus, parse_allotment_status
 from app.config import settings
 
 class MufgIntimeRegistrarAdapter(BaseRegistrarAdapter):
@@ -111,53 +111,47 @@ class MufgIntimeRegistrarAdapter(BaseRegistrarAdapter):
                         result_details=f"Official response: {msg_text}",
                         source_url=self.base_url
                     )
-                elif "captcha" in msg_text.lower():
+                if "captcha" in msg_text.lower():
                     return AllotmentResult(
                         status=AllotmentStatus.MANUAL_VERIFICATION_REQUIRED,
                         error_category="CAPTCHA_CHALLENGE",
                         sanitized_error=f"Registrar prompt: {msg_text}",
                         source_url=self.base_url
                     )
-                elif "pending" in msg_text.lower() or "process" in msg_text.lower():
-                    return AllotmentResult(
-                        status=AllotmentStatus.PENDING,
-                        result_details=f"Official response: {msg_text}",
-                        source_url=self.base_url
-                    )
-                else:
-                    return AllotmentResult(
-                        status=AllotmentStatus.UNKNOWN,
-                        result_details=f"Dialog response: {msg_text}",
-                        source_url=self.base_url
-                    )
+
+                parsed_status, applied, allotted = parse_allotment_status(msg_text)
+                return AllotmentResult(
+                    status=parsed_status,
+                    result_details=f"Official response: {msg_text}",
+                    shares_applied=str(applied) if applied is not None else None,
+                    shares_allotted=str(allotted) if allotted is not None else None,
+                    source_url=self.base_url
+                )
 
             # 6. Check if results table #tbl_DetSec is visible
             tbl = page.query_selector("#tbl_DetSec")
             if tbl and page.is_visible("#tbl_DetSec"):
                 table_text = tbl.inner_text().strip()
-                # If table has rows and shares allotted
-                if len(table_text) > 10:
-                    return AllotmentResult(
-                        status=AllotmentStatus.ALLOTTED,
-                        result_details=table_text,
-                        source_url=self.base_url
-                    )
+                parsed_status, applied, allotted = parse_allotment_status(table_text)
+                return AllotmentResult(
+                    status=parsed_status if parsed_status != AllotmentStatus.UNKNOWN else AllotmentStatus.ALLOTTED,
+                    result_details=table_text,
+                    shares_applied=str(applied) if applied is not None else None,
+                    shares_allotted=str(allotted) if allotted is not None else None,
+                    source_url=self.base_url
+                )
 
             # Check if any alert was caught
             if dialog_texts:
                 alert_msg = " ".join(dialog_texts)
-                if "no record" in alert_msg.lower():
-                    return AllotmentResult(
-                        status=AllotmentStatus.NOT_ALLOTTED,
-                        result_details=f"Official response: {alert_msg}",
-                        source_url=self.base_url
-                    )
-                else:
-                    return AllotmentResult(
-                        status=AllotmentStatus.UNKNOWN,
-                        result_details=f"Alert: {alert_msg}",
-                        source_url=self.base_url
-                    )
+                parsed_status, applied, allotted = parse_allotment_status(alert_msg)
+                return AllotmentResult(
+                    status=parsed_status,
+                    result_details=f"Official response: {alert_msg}",
+                    shares_applied=str(applied) if applied is not None else None,
+                    shares_allotted=str(allotted) if allotted is not None else None,
+                    source_url=self.base_url
+                )
 
             return AllotmentResult(
                 status=AllotmentStatus.UNKNOWN,

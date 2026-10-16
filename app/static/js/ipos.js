@@ -58,11 +58,11 @@ const Ipos = {
     const mufgTimeEl = document.getElementById("mufg-last-sync");
 
     if (kfinIpos.length > 0 && kfinIpos[0].last_successful_refresh_at) {
-      kfinTimeEl.innerText = `Last refreshed: ${new Date(kfinIpos[0].last_successful_refresh_at).toLocaleTimeString()}`;
+      kfinTimeEl.innerText = `Last refreshed: ${window.formatTime(kfinIpos[0].last_successful_refresh_at)}`;
     }
 
     if (mufgIpos.length > 0 && mufgIpos[0].last_successful_refresh_at) {
-      mufgTimeEl.innerText = `Last refreshed: ${new Date(mufgIpos[0].last_successful_refresh_at).toLocaleTimeString()}`;
+      mufgTimeEl.innerText = `Last refreshed: ${window.formatTime(mufgIpos[0].last_successful_refresh_at)}`;
     }
   },
 

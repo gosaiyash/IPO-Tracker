@@ -7,6 +7,8 @@ from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 from playwright.sync_api import Page
 
+import re
+
 class AllotmentStatus:
     ALLOTTED = "ALLOTTED"
     NOT_ALLOTTED = "NOT_ALLOTTED"
@@ -14,6 +16,65 @@ class AllotmentStatus:
     MANUAL_VERIFICATION_REQUIRED = "MANUAL_VERIFICATION_REQUIRED"
     CHECK_FAILED = "CHECK_FAILED"
     UNKNOWN = "UNKNOWN"
+
+def parse_allotment_status(text: str) -> tuple[str, Optional[int], Optional[int]]:
+    """
+    Parses registrar text response and returns:
+    (status, shares_applied, shares_allotted)
+
+    Guarantees:
+    If securities/shares allotted is 0, status is NOT_ALLOTTED.
+    Only if securities/shares allotted > 0 is status ALLOTTED.
+    """
+    if not text:
+        return AllotmentStatus.UNKNOWN, None, None
+
+    text_lower = text.lower()
+
+    # Extract applied shares if present
+    applied = None
+    applied_match = re.search(r'(?:securities|shares|qty|quantity)?\s*applied\s*[:\-\t]?\s*(\d+)', text, re.IGNORECASE)
+    if applied_match:
+        try:
+            applied = int(applied_match.group(1))
+        except ValueError:
+            pass
+
+    # Extract allotted shares if present
+    allotted = None
+    allotted_match = re.search(r'(?:securities|shares|qty|quantity)?\s*allotted\s*[:\-\t]?\s*(\d+)', text, re.IGNORECASE)
+    if not allotted_match:
+        allotted_match = re.search(r'(\d+)\s*(?:shares|securities|qty|quantity)?\s*allotted', text, re.IGNORECASE)
+    
+    if allotted_match:
+        try:
+            allotted = int(allotted_match.group(1))
+        except ValueError:
+            pass
+
+    # 1. If numerical allotted count was extracted:
+    if allotted is not None:
+        if allotted == 0:
+            return AllotmentStatus.NOT_ALLOTTED, applied, 0
+        else:
+            return AllotmentStatus.ALLOTTED, applied, allotted
+
+    # 2. Check for explicit negative status phrases
+    if any(neg in text_lower for neg in [
+        "not allotted", "non allotted", "non-allotted", "no record",
+        "not found", "unsuccessful", "allotment status was not found"
+    ]):
+        return AllotmentStatus.NOT_ALLOTTED, applied, 0
+
+    # 3. Check for explicit pending/processing phrases
+    if any(p in text_lower for p in ["under process", "pending", "awaited", "in progress"]):
+        return AllotmentStatus.PENDING, applied, None
+
+    # 4. Positive indicator without extracted number
+    if "allotted" in text_lower and not any(neg in text_lower for neg in ["not", "non", "zero", " 0"]):
+        return AllotmentStatus.ALLOTTED, applied, None
+
+    return AllotmentStatus.UNKNOWN, applied, None
 
 @dataclass
 class DiscoveredIpo:

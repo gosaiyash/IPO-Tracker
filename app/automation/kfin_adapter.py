@@ -6,7 +6,7 @@ import time
 import json
 from typing import List, Dict, Any, Optional
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
-from app.automation.base_adapter import BaseRegistrarAdapter, DiscoveredIpo, AllotmentResult, AllotmentStatus
+from app.automation.base_adapter import BaseRegistrarAdapter, DiscoveredIpo, AllotmentResult, AllotmentStatus, parse_allotment_status
 from app.config import settings
 
 class KFinRegistrarAdapter(BaseRegistrarAdapter):
@@ -148,45 +148,26 @@ class KFinRegistrarAdapter(BaseRegistrarAdapter):
                 except Exception:
                     pass
 
-                # Classify response based on dialog content
-                if "not found" in dialog_lower or "no record" in dialog_lower or "not allotted" in dialog_lower:
-                    return AllotmentResult(
-                        status=AllotmentStatus.NOT_ALLOTTED,
-                        result_details=f"Official response: {dialog_text}",
-                        source_url=self.base_url
-                    )
-                elif "under process" in dialog_lower or "pending" in dialog_lower:
-                    return AllotmentResult(
-                        status=AllotmentStatus.PENDING,
-                        result_details=f"Official response: {dialog_text}",
-                        source_url=self.base_url
-                    )
-                elif "allotted" in dialog_lower and "not allotted" not in dialog_lower:
-                    return AllotmentResult(
-                        status=AllotmentStatus.ALLOTTED,
-                        result_details=dialog_text,
-                        source_url=self.base_url
-                    )
-                else:
-                    return AllotmentResult(
-                        status=AllotmentStatus.UNKNOWN,
-                        result_details=f"Dialog response: {dialog_text}",
-                        source_url=self.base_url
-                    )
+                # Classify response using parse_allotment_status (strictly enforces that 0 allotted is NOT_ALLOTTED)
+                parsed_status, applied, allotted = parse_allotment_status(dialog_text)
+                return AllotmentResult(
+                    status=parsed_status,
+                    result_details=dialog_text,
+                    shares_applied=str(applied) if applied is not None else None,
+                    shares_allotted=str(allotted) if allotted is not None else None,
+                    source_url=self.base_url
+                )
 
             except PlaywrightTimeoutError:
                 # If dialog didn't appear, check if result table or details rendered on the main page
-                page_text = page.inner_text("body").lower()
-                if "allotment details" in page_text or "shares allotted" in page_text:
+                page_text = page.inner_text("body")
+                parsed_status, applied, allotted = parse_allotment_status(page_text)
+                if parsed_status != AllotmentStatus.UNKNOWN:
                     return AllotmentResult(
-                        status=AllotmentStatus.ALLOTTED,
-                        result_details="Allotment details rendered on official page.",
-                        source_url=self.base_url
-                    )
-                elif "not found" in page_text or "no record" in page_text:
-                    return AllotmentResult(
-                        status=AllotmentStatus.NOT_ALLOTTED,
-                        result_details="Official response: Allotment status was not found for this PAN.",
+                        status=parsed_status,
+                        result_details=page_text[:300].strip(),
+                        shares_applied=str(applied) if applied is not None else None,
+                        shares_allotted=str(allotted) if allotted is not None else None,
                         source_url=self.base_url
                     )
                 else:

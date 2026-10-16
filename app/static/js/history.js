@@ -59,7 +59,7 @@ const History = {
 
       return `
         <tr>
-          <td><span class="mono-text" style="font-size: 0.8rem;">${new Date(r.checked_at || r.created_at).toLocaleString()}</span></td>
+          <td><span class="mono-text" style="font-size: 0.8rem;">${window.formatDateTime(r.checked_at || r.created_at)}</span></td>
           <td><strong>${r.ipo_name}</strong></td>
           <td><span class="badge ${r.registrar_name.toLowerCase().includes('kfin') ? 'badge-kfin' : 'badge-mufg'}">${r.registrar_name}</span></td>
           <td>${r.profile_name || 'Profile'}</td>

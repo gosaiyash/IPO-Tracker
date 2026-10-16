@@ -88,3 +88,25 @@ const API = {
 };
 
 window.API = API;
+
+// Timezone-aware date/time formatting utilities
+window.formatTime = function(dateVal) {
+  if (!dateVal) return "In Queue";
+  let s = String(dateVal).trim();
+  if (!s.endsWith("Z") && !s.includes("+") && !(s.includes("-") && s.length > 19)) {
+    s = s.replace(" ", "T") + "Z";
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? dateVal : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+};
+
+window.formatDateTime = function(dateVal) {
+  if (!dateVal) return "—";
+  let s = String(dateVal).trim();
+  if (!s.endsWith("Z") && !s.includes("+") && !(s.includes("-") && s.length > 19)) {
+    s = s.replace(" ", "T") + "Z";
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? dateVal : d.toLocaleString([], { dateStyle: 'short', timeStyle: 'medium', hour12: true });
+};
+

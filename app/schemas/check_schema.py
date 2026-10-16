@@ -2,8 +2,15 @@
 Pydantic schemas for Allotment Check Batches and Jobs.
 """
 from typing import Optional, List, Any
-from datetime import datetime
-from pydantic import BaseModel, Field
+from datetime import datetime, timezone
+from pydantic import BaseModel, Field, field_serializer
+
+def serialize_utc_datetime(v: Optional[datetime]) -> Optional[str]:
+    if v is None:
+        return None
+    if v.tzinfo is None:
+        v = v.replace(tzinfo=timezone.utc)
+    return v.isoformat()
 
 class CheckCreateRequest(BaseModel):
     ipo_id: int
@@ -29,6 +36,10 @@ class CheckItemResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
+    @field_serializer("checked_at", "created_at", check_fields=False)
+    def serialize_dates(self, v: Optional[datetime]) -> Optional[str]:
+        return serialize_utc_datetime(v)
+
 class BatchResponse(BaseModel):
     id: str
     ipo_id: int
@@ -44,6 +55,10 @@ class BatchResponse(BaseModel):
     checks: Optional[List[CheckItemResponse]] = None
 
     model_config = {"from_attributes": True}
+
+    @field_serializer("created_at", "started_at", "completed_at", check_fields=False)
+    def serialize_dates(self, v: Optional[datetime]) -> Optional[str]:
+        return serialize_utc_datetime(v)
 
 class BatchStatusResponse(BaseModel):
     id: str
