@@ -83,6 +83,13 @@ def test_pan_crud_workflow(client, auth_headers):
     assert len(profiles) >= 1
     assert any(p["id"] == profile_id for p in profiles)
 
+    # 3b. Read single profile details with decrypted PAN
+    detail_res = client.get(f"/api/pans/{profile_id}", headers=auth_headers)
+    assert detail_res.status_code == 200
+    detail_data = detail_res.json()
+    assert detail_data["pan"] == "ABCDE1234F"
+    assert detail_data["masked_pan"] == "ABCDE••••F"
+
     # 4. Update PAN profile display name
     patch_res = client.patch(f"/api/pans/{profile_id}", json={"display_name": "Renamed Trader"}, headers=auth_headers)
     assert patch_res.status_code == 200

@@ -53,3 +53,7 @@ class PanResponse(BaseModel):
     @field_serializer("created_at", "updated_at", check_fields=False)
     def serialize_dates(self, v: Optional[datetime]) -> Optional[str]:
         return serialize_utc_datetime(v)
+
+class PanDetailResponse(PanResponse):
+    pan: str
+

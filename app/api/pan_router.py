@@ -6,7 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.schemas.pan_schema import PanCreate, PanUpdate, PanResponse
+from app.schemas.pan_schema import PanCreate, PanUpdate, PanResponse, PanDetailResponse
 from app.services.pan_service import PanService
 from app.security import verify_session
 
@@ -19,6 +19,23 @@ def list_pans(
     db: Session = Depends(get_db)
 ):
     return PanService.get_profiles(db, search=search, active_only=active_only)
+
+@router.get("/{profile_id}", response_model=PanDetailResponse)
+def get_pan_detail(profile_id: int, db: Session = Depends(get_db)):
+    profile = PanService.get_profile_by_id(db, profile_id)
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PAN Profile not found.")
+    decrypted_pan = PanService.get_decrypted_pan(profile)
+    return PanDetailResponse(
+        id=profile.id,
+        display_name=profile.display_name,
+        masked_pan=profile.masked_pan,
+        pan=decrypted_pan,
+        is_active=profile.is_active,
+        created_at=profile.created_at,
+        updated_at=profile.updated_at
+    )
+
 
 @router.post("", response_model=PanResponse, status_code=status.HTTP_201_CREATED)
 def create_pan(payload: PanCreate, db: Session = Depends(get_db)):

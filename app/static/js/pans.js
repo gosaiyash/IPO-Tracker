@@ -2,8 +2,8 @@
  * PAN Profiles management module.
  * Provides complete CRUD operations for PAN cards:
  * - Create: Encrypt & store new PAN
- * - Read: List masked PANs & status
- * - Update: Modify display name, active status, and re-encrypt new PAN
+ * - Read: List profiles, unmask/reveal PAN, view decrypted PAN on edit
+ * - Update: Modify display name, active status, and edit PAN number directly
  * - Delete: Remove PAN profile
  */
 const Pans = {
@@ -85,7 +85,12 @@ const Pans = {
           <strong>${p.display_name || "Unnamed Profile"}</strong>
         </td>
         <td>
-          <span class="mono-text">${p.masked_pan}</span>
+          <div style="display: inline-flex; align-items: center; gap: 8px;">
+            <span class="mono-text" id="pan-display-${p.id}">${p.masked_pan}</span>
+            <button class="btn btn-outline btn-sm" style="padding: 1px 6px; font-size: 0.75rem; border-radius: 4px;" onclick="Pans.toggleReveal(${p.id})" title="Click to view/hide full PAN">
+              👁
+            </button>
+          </div>
         </td>
         <td>
           <span class="badge ${p.is_active ? 'badge-success' : 'badge-muted'}">
@@ -109,6 +114,24 @@ const Pans = {
       </tr>
       `;
     }).join("");
+  },
+
+  async toggleReveal(profileId) {
+    const el = document.getElementById(`pan-display-${profileId}`);
+    if (!el) return;
+    if (el.dataset.revealed === "true") {
+      el.innerText = el.dataset.masked;
+      el.dataset.revealed = "false";
+    } else {
+      try {
+        const detail = await API.get(`/api/pans/${profileId}`);
+        el.dataset.masked = el.innerText;
+        el.innerText = detail.pan;
+        el.dataset.revealed = "true";
+      } catch (e) {
+        window.Dashboard.showToast("Failed to fetch PAN: " + e.message, "danger");
+      }
+    }
   },
 
   openAddModal() {
@@ -140,7 +163,7 @@ const Pans = {
     document.getElementById("pan-input-name").focus();
   },
 
-  openEditModal(profileId) {
+  async openEditModal(profileId) {
     const profile = this.profiles.find(p => p.id === profileId);
     if (!profile) return;
 
@@ -158,20 +181,32 @@ const Pans = {
     if (editIdInput) editIdInput.value = profile.id;
     if (titleEl) titleEl.innerText = "Edit PAN Profile";
     if (nameInput) nameInput.value = profile.display_name || "";
-    if (labelPan) labelPan.innerText = "Update PAN (Optional)";
+    if (labelPan) labelPan.innerText = "Permanent Account Number (PAN) *";
     if (panInput) {
       panInput.value = "";
-      panInput.placeholder = `Current: ${profile.masked_pan} (Leave blank to keep)`;
-      panInput.required = false;
+      panInput.placeholder = "Loading PAN...";
+      panInput.required = true;
     }
     if (helpText) {
-      helpText.innerText = `Leave empty to keep existing PAN (${profile.masked_pan}). Enter a new 10-char PAN to change.`;
+      helpText.innerText = "Decrypted PAN loaded. You can read, modify, or update it directly.";
     }
     if (activeGroup) activeGroup.style.display = "block";
     if (activeCheck) activeCheck.checked = !!profile.is_active;
     if (submitBtn) submitBtn.innerText = "Update Profile";
 
     modal.classList.add("active");
+
+    // Fetch decrypted PAN from single-profile endpoint
+    try {
+      const detail = await API.get(`/api/pans/${profileId}`);
+      if (detail && detail.pan) {
+        panInput.value = detail.pan;
+      }
+    } catch (e) {
+      console.error("Failed to load PAN detail:", e);
+      panInput.placeholder = profile.masked_pan;
+    }
+
     nameInput.focus();
   },
 
@@ -185,16 +220,17 @@ const Pans = {
     const pan = document.getElementById("pan-input-pan").value.trim().toUpperCase();
     const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 
+    if (!panRegex.test(pan)) {
+      window.Dashboard.showToast("Invalid PAN format. Must be 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).", "danger");
+      return;
+    }
+
     if (editId) {
       // Edit existing profile
-      const payload = { display_name: name };
-      if (pan) {
-        if (!panRegex.test(pan)) {
-          window.Dashboard.showToast("Invalid PAN format. Must be 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).", "danger");
-          return;
-        }
-        payload.pan = pan;
-      }
+      const payload = {
+        display_name: name,
+        pan: pan
+      };
       const activeCheck = document.getElementById("pan-input-active");
       if (activeCheck) {
         payload.is_active = activeCheck.checked;
@@ -210,11 +246,6 @@ const Pans = {
       }
     } else {
       // Create new profile
-      if (!panRegex.test(pan)) {
-        window.Dashboard.showToast("Invalid PAN format. Must be 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).", "danger");
-        return;
-      }
-
       try {
         await API.post("/api/pans", { display_name: name, pan: pan });
         this.closeAddModal();
