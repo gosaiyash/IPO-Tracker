@@ -33,6 +33,12 @@ if exist ".venv\Scripts\activate.bat" (
 REM Ensure data directory exists
 if not exist "data" mkdir data
 
+REM Free port if an old/lingering instance is still listening
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":%PORT% " ^| findstr "LISTENING"') do (
+    echo [NOTICE] Port %PORT% is currently held by PID %%a. Freeing port...
+    taskkill /F /PID %%a >nul 2>&1
+)
+
 REM Run uvicorn bound exclusively to 127.0.0.1 on %PORT%
 echo Launching local server on http://127.0.0.1:%PORT% ...
 python -m uvicorn app.main:app --host 127.0.0.1 --port %PORT% --log-level info
