@@ -58,6 +58,7 @@ class AllotmentService:
                 batch_id=batch_id,
                 pan_profile_id=profile.id,
                 ipo_id=ipo.id,
+                registrar_id=ipo.registrar_id,
                 job_order=order,
                 status="PENDING",
                 created_at=datetime.now(timezone.utc)
@@ -104,6 +105,11 @@ class AllotmentService:
                 error_category=c.error_category,
                 sanitized_error=c.sanitized_error,
                 source_url=c.source_url,
+                server_attempted=c.server_attempted,
+                successful_server=c.successful_server,
+                attempt_count=c.attempt_count or 1,
+                started_at=c.started_at,
+                completed_at=c.completed_at,
                 checked_at=c.checked_at,
                 created_at=c.created_at
             )
@@ -199,6 +205,11 @@ class AllotmentService:
                 error_category=c.error_category,
                 sanitized_error=c.sanitized_error,
                 source_url=c.source_url,
+                server_attempted=c.server_attempted,
+                successful_server=c.successful_server,
+                attempt_count=c.attempt_count or 1,
+                started_at=c.started_at,
+                completed_at=c.completed_at,
                 checked_at=c.checked_at,
                 created_at=c.created_at
             ))
@@ -212,7 +223,7 @@ class AllotmentService:
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow([
-            "Checked At", "IPO Name", "Registrar", "Profile Name",
+            "Checked At", "IPO Name", "Registrar", "Server Used", "Profile Name",
             "Masked PAN", "Status", "Result Details", "Error Category"
         ])
         for r in records:
@@ -220,6 +231,7 @@ class AllotmentService:
                 r.checked_at.strftime("%Y-%m-%d %H:%M:%S") if r.checked_at else r.created_at.strftime("%Y-%m-%d %H:%M:%S"),
                 r.ipo_name,
                 r.registrar_name,
+                r.successful_server or r.source_url or "",
                 r.profile_name or "Unnamed",
                 r.masked_pan,
                 r.status,

@@ -12,17 +12,64 @@
   - Master keys and HMAC secrets are protected by **Windows DPAPI** (`CryptProtectData`), bound to your Windows user account.
   - Duplicate PAN detection uses a keyed **HMAC-SHA256 fingerprint** with a separate secret (never unsalted hashes).
   - Strict masking: only masked PANs (`ABCDE••••F`) are ever displayed on the UI, saved in database check records, output in server logs, or exported to CSV. Plaintext is decrypted solely in-memory during the Playwright form-fill step.
-- **Dual Registrar Automation**:
-  - **Registrar A**: KFin Technologies (`https://ipostatus.kfintech.com/`)
-  - **Registrar B**: MUFG Intime (`https://in.mpms.mufg.com/Initial_Offer/public-issues.html`)
+- **Triple Registrar Automation**:
+  - **Registrar 1**: KFin Technologies (`https://ipostatus.kfintech.com/`)
+  - **Registrar 2**: MUFG Intime (`https://in.mpms.mufg.com/Initial_Offer/public-issues.html`)
+  - **Registrar 3**: Bigshare Services (`https://www.bigshareonline.com/ipo_allotment_status.aspx`)
+    - Configured with official 3-server ordered fallback:
+      - **Server 1 (Primary)**: `https://ipo.bigshareonline.com/`
+      - **Server 2 (First Fallback)**: `https://ipo1.bigshareonline.com/`
+      - **Server 3 (Second Fallback)**: `https://ipo2.bigshareonline.com/`
 - **Robust IPO Refresh System**:
-  - Independent polling of both registrars.
-  - Partial failure tolerance: if one registrar is down or rate-limited, existing cached records are preserved and the available registrar is updated cleanly.
+  - Independent polling of all three registrars.
+  - Partial failure tolerance: if one or two registrars are down or rate-limited, existing cached records are preserved and the available registrars are updated cleanly.
 - **Sequential Allotment Queue**:
   - Single active batch constraint to prevent server overloading.
   - Configurable cooldown delays (default 3–6s) between consecutive requests.
   - Pause, Resume, and Cancel batch controls.
   - Application restart recovery: lingering batches are cleanly marked as `INTERRUPTED` on startup without submitting duplicate lookups.
+  - Server source transparency: audit metadata records the exact server trail (`Server 1 -> Server 2`), attempt count, and successful server for every check.
+
+---
+
+## Bigshare Services Integration & Server Fallback Architecture
+
+### Official Entry Point & Server Endpoints
+Bigshare Services provides an official portal page (`https://www.bigshareonline.com/ipo_allotment_status.aspx`) directing traffic to three high-capacity query servers configured in centralized application settings (`app/config.py`):
+1. **Server 1 (Primary)**: `https://ipo.bigshareonline.com/`
+2. **Server 2 (First fallback)**: `https://ipo1.bigshareonline.com/`
+3. **Server 3 (Second fallback)**: `https://ipo2.bigshareonline.com/`
+
+### Sequential Fallback Workflow
+When refreshing Bigshare IPO listings or checking allotment for a PAN profile, the application follows an ordered, deterministic sequence:
+$$\text{Server 1 (Primary)} \longrightarrow \text{Server 2 (Fallback 1)} \longrightarrow \text{Server 3 (Fallback 2)}$$
+
+#### Fallback Rules
+1. **Recoverable Failures (Trigger Fallback)**:
+   - Network connection timeouts or DNS drops.
+   - HTTP 5xx responses (500, 502, 503, 504).
+   - Bigshare server load shedding status (`WARMING`).
+   - Missing or broken form controls (e.g., `#ddlCompany` dropdown failing to render).
+   - Before moving to the next server, the browser context and page are cleanly reset (`about:blank`) to avoid cross-server state contamination.
+2. **Definitive Outcomes (Stop Fallback Immediately)**:
+   - `ALLOTTED`: Valid positive allotment (>0 shares) stops immediately. Alternate servers are NOT contacted.
+   - `NOT_ALLOTTED`: Valid negative result ("No Record Found", 0 shares allotted) stops immediately. Negative results are definitive and are NEVER treated as technical failures.
+   - `PENDING`: Registrar confirms allotment is under processing.
+3. **Security Restrictions (Stop Automation Immediately)**:
+   - HTTP 403, HTTP 429, WAF blocks, or explicit "Access Denied" headers terminate automated checks immediately. Alternate servers are **never** used to circumvent access controls or rate limits.
+   - If a CAPTCHA challenge appears, the check returns `MANUAL_VERIFICATION_REQUIRED` and pauses.
+4. **All Three Servers Unavailable**:
+   - If all 3 configured servers fail, the job returns `CHECK_FAILED` with the actionable message:
+     *"Unable to check the allotment right now. All three Bigshare servers failed. Please try again later or verify directly on the official website."*
+   - A failed attempt is **never** converted into a negative allotment result (`NOT_ALLOTTED`).
+   - For IPO refresh, existing cached Bigshare IPOs are preserved intact without overwriting or clearing records.
+
+### Audit & Fallback Metadata
+Every allotment check executed against Bigshare stores fallback telemetry in SQLite (`allotment_checks` table):
+- `server_attempted`: The full sequence of servers attempted (e.g. `Server 1 -> Server 2`).
+- `successful_server`: The exact server that supplied the definitive result (e.g. `Server 2 (https://ipo1.bigshareonline.com/)`).
+- `attempt_count`: Number of servers attempted (1, 2, or 3).
+- `started_at` & `completed_at`: High-precision ISO timestamps for check duration auditing.
 
 ---
 
@@ -78,12 +125,7 @@ http://127.0.0.1:8090
 
 ## Detailed Usage Instructions
 
-### 1. Setting Up Your Local App Password
-- On first launch, the application will prompt you to set a local password.
-- This password protects your dashboard session against unauthorized local access.
-- Hashed using **PBKDF2-HMAC-SHA256** with 600,000 iterations (NIST recommendation).
-
-### 2. Adding PAN Profiles
+### 1. Adding PAN Profiles
 1. Navigate to **PAN Profiles** in the sidebar.
 2. Click **Add PAN Profile**.
 3. Enter an optional Display Name (e.g., `Self`, `Spouse`, `Family Member 1`).
@@ -92,18 +134,19 @@ http://127.0.0.1:8090
    - The PAN is immediately validated (`^[A-Z]{5}[0-9]{4}[A-Z]{1}$`).
    - The encrypted ciphertext (`v1:<nonce>:<ciphertext>`) and HMAC fingerprint are stored in `data/ipo_tracker.db`.
    - The PAN is masked (`ABCDE••••F`) before ever reaching the UI.
+   - You can view, update the display name or PAN number, or toggle active/inactive status at any time.
 
-### 3. Refreshing the IPO List
+### 2. Refreshing the IPO List
 1. On the **Dashboard**, click the prominent **Refresh IPO List** button.
-2. The application queries KFin Technologies and MUFG Intime independently using headless Chromium.
+2. The application queries KFin Technologies, MUFG Intime, and Bigshare Services (via 3-server fallback) independently using headless Chromium.
 3. Newly discovered IPO options are upserted into your local database.
-4. If a registrar is temporarily unreachable, its previously cached IPOs are preserved without deletion.
-5. A detailed summary report modal will display the exact number of options discovered, new listings, and any registrar-specific errors.
+4. If any registrar is temporarily unreachable, its previously cached IPOs are preserved without deletion.
+5. A detailed summary report modal displays the exact count of options discovered, new listings, and any registrar-specific errors.
 
-### 4. Running an Allotment Check
+### 3. Running an Allotment Check
 1. On any active IPO card, click **Check Allotment**.
 2. A selection dialog opens:
-   - Displays the IPO name and designated registrar.
+   - Displays the IPO name and designated registrar (KFin, MUFG, or Bigshare Services).
    - All active saved PAN profiles are displayed with masked values.
    - **Select All** is enabled by default. You can deselect or customize which profiles to check.
 3. Click **Start Sequential Check**.
@@ -112,21 +155,23 @@ http://127.0.0.1:8090
    - Real-time progress bar.
    - Sequential execution indicator displaying the current masked PAN being verified.
    - Live controls: **Pause**, **Resume**, and **Cancel Batch**.
+   - For Bigshare checks, the live batch view and history display the exact server being attempted and the server that supplied the result (e.g. `Server 1 (Primary)`).
    - As each check completes, the result is saved directly into SQLite before advancing to the next job.
 
-### 5. Result Classifications
-- `ALLOTTED`: Official registrar confirmed positive allotment.
-- `NOT_ALLOTTED`: Official registrar confirmed "No Record Found" or "Allotment status was not found".
+### 4. Result Classifications
+- `ALLOTTED`: Official registrar confirmed positive allotment (>0 shares).
+- `NOT_ALLOTTED`: Official registrar confirmed "No Record Found", 0 shares allotted, or not found.
 - `PENDING`: Registrar indicates allotment is under process.
-- `MANUAL_VERIFICATION_REQUIRED`: Registrar presented a CAPTCHA or human-verification prompt. The job pauses and does not blindly resubmit.
+- `MANUAL_VERIFICATION_REQUIRED`: Registrar presented a CAPTCHA, rate limit, or human-verification prompt. The job pauses and does not blindly resubmit.
 - `CHECK_FAILED`: Network timeout, server error, or access block (WAF/403/429).
 - `UNKNOWN`: Unrecognized DOM or unexpected response.
 
-### 6. Browsing History & Exporting CSV
+### 5. Browsing History & Exporting CSV
 1. Navigate to **History & Export**.
-2. Filter previous lookups by IPO, registrar, status, or date.
-3. Click **Export CSV** to download a CSV report.
-4. **Security Assurance**: Exported CSV files strictly contain masked PANs (`ABCDE••••F`), preventing accidental leakage when sharing records.
+2. Filter previous lookups by IPO, registrar (All, KFin, MUFG, Bigshare), status, or date.
+3. Inspect the "Server Used" column to see which endpoint served each result.
+4. Click **Export CSV** to download a CSV report.
+5. **Security Assurance**: Exported CSV files strictly contain masked PANs (`ABCDE••••F`), preventing accidental leakage when sharing records.
 
 ---
 
@@ -138,13 +183,8 @@ All persistent data resides in the `data/` directory:
 - `data/master.key.dpapi`: Master encryption key protected by Windows DPAPI.
 - `data/hmac.key.dpapi`: Secret key used for duplicate PAN fingerprinting.
 
-### Secure Backup Procedure
-1. Close the application.
-2. Back up `data/ipo_tracker.db` to a secure location.
-3. Because DPAPI keys are encrypted under your Windows user account credentials, they can only be decrypted when logged in as the same Windows user on the same machine.
-4. **Moving to a new Windows PC**:
-   - To migrate to a different computer, export your PAN profiles to an encrypted archive before re-adding them on the new PC, or migrate the Windows user profile.
-   - If `master.key.dpapi` is deleted, the application fails closed and will refuse to read existing records rather than corrupting them.
+### Safe Schema Migrations
+The application includes automatic non-destructive SQLite schema migrations on startup. New columns (`server_attempted`, `successful_server`, `attempt_count`, `started_at`, `completed_at`) are appended to existing databases safely without dropping tables or altering previous user records.
 
 ---
 
@@ -158,18 +198,34 @@ If a registrar returns unexpected results or challenges:
 4. When running allotment checks, a visible Chromium window will open so you can inspect the exact registrar interaction in real time.
 
 ### Running Automated Tests
-Run the complete automated test suite (all unit tests, encryption tests, and API tests use mocked HTML fixtures and run completely offline):
+Run the complete automated test suite (50 tests covering all registrars, 3-server fallback, encryption, API, and worker lifecycle):
 ```cmd
 python -m pytest -v
 ```
+
+To run individual test suites:
+- **Bigshare Adapter Tests**:
+  ```cmd
+  python -m pytest tests/test_bigshare_adapter.py -v
+  ```
+- **Bigshare 3-Server Fallback Tests**:
+  ```cmd
+  python -m pytest tests/test_bigshare_fallback.py -v
+  ```
+- **Bigshare IPO Refresh & Partial Isolation Tests**:
+  ```cmd
+  python -m pytest tests/test_bigshare_ipo_refresh.py -v
+  ```
 
 ---
 
 ## Security Architecture & Anti-Abuse Standards
 
 - **OWASP ASVS / MASVS Compliance**: Follows secure-by-default development principles, zero secrets in source code, strict input schemas, and AEAD cryptography.
+- **Privacy Assurance**: Plaintext PANs are never written to disk, never logged to terminal or files, never returned in API check histories, and never included in error messages or URLs.
 - **Rate-Limiting Respect**: Uses configurable delays (3–6s random jitter) and sequential processing.
 - **No CAPTCHA Bypass**: Does not use illegal bypass services, OCR circumventions, or bot stealth spoofers. When human verification appears, the tool gracefully reports `MANUAL_VERIFICATION_REQUIRED`.
+- **Safe Fallback**: Fallback is implemented purely for technical service reliability (DNS failure, timeouts, HTTP 5xx) and will never retry access-denied, HTTP 403, or rate-limited responses across alternate servers.
 
 ---
 

@@ -53,16 +53,22 @@ const Ipos = {
   updateSyncBanner() {
     const kfinIpos = this.ipos.filter(i => i.registrar_name.toLowerCase().includes("kfin"));
     const mufgIpos = this.ipos.filter(i => i.registrar_name.toLowerCase().includes("mufg"));
+    const bigshareIpos = this.ipos.filter(i => i.registrar_name.toLowerCase().includes("bigshare"));
 
     const kfinTimeEl = document.getElementById("kfin-last-sync");
     const mufgTimeEl = document.getElementById("mufg-last-sync");
+    const bigshareTimeEl = document.getElementById("bigshare-last-sync");
 
-    if (kfinIpos.length > 0 && kfinIpos[0].last_successful_refresh_at) {
+    if (kfinIpos.length > 0 && kfinIpos[0].last_successful_refresh_at && kfinTimeEl) {
       kfinTimeEl.innerText = `Last refreshed: ${window.formatTime(kfinIpos[0].last_successful_refresh_at)}`;
     }
 
-    if (mufgIpos.length > 0 && mufgIpos[0].last_successful_refresh_at) {
+    if (mufgIpos.length > 0 && mufgIpos[0].last_successful_refresh_at && mufgTimeEl) {
       mufgTimeEl.innerText = `Last refreshed: ${window.formatTime(mufgIpos[0].last_successful_refresh_at)}`;
+    }
+
+    if (bigshareIpos.length > 0 && bigshareIpos[0].last_successful_refresh_at && bigshareTimeEl) {
+      bigshareTimeEl.innerText = `Last refreshed: ${window.formatTime(bigshareIpos[0].last_successful_refresh_at)}`;
     }
   },
 
@@ -104,8 +110,11 @@ const Ipos = {
     }
 
     container.innerHTML = filtered.map(ipo => {
-      const isKfin = ipo.registrar_name.toLowerCase().includes("kfin");
-      const badgeClass = isKfin ? "badge-kfin" : "badge-mufg";
+      const reg = ipo.registrar_name.toLowerCase();
+      let badgeClass = "badge-muted";
+      if (reg.includes("kfin")) badgeClass = "badge-kfin";
+      else if (reg.includes("mufg")) badgeClass = "badge-mufg";
+      else if (reg.includes("bigshare")) badgeClass = "badge-bigshare";
       const availablePans = window.Pans?.profiles?.filter(p => p.is_active).length || 0;
 
       return `

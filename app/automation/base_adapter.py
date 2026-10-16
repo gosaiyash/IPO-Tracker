@@ -90,6 +90,9 @@ class AllotmentResult:
     error_category: Optional[str] = None
     sanitized_error: Optional[str] = None
     source_url: Optional[str] = None
+    server_attempted: Optional[str] = None
+    successful_server: Optional[str] = None
+    attempt_count: int = 1
 
 class BaseRegistrarAdapter(ABC):
     slug: str

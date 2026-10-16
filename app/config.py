@@ -31,6 +31,12 @@ class Settings(BaseModel):
     # Official Registrar URLs
     kfin_base_url: str = "https://ipostatus.kfintech.com/"
     mufg_base_url: str = "https://in.mpms.mufg.com/Initial_Offer/public-issues.html"
+    bigshare_entry_url: str = "https://www.bigshareonline.com/ipo_allotment_status.aspx"
+    bigshare_servers: list[str] = [
+        "https://ipo.bigshareonline.com/",
+        "https://ipo1.bigshareonline.com/",
+        "https://ipo2.bigshareonline.com/",
+    ]
     
     # Security
     session_expire_hours: int = 24

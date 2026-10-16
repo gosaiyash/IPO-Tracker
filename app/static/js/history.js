@@ -42,7 +42,7 @@ const History = {
     if (this.records.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" style="text-align: center; padding: 40px; color: var(--text-muted);">
+          <td colspan="9" style="text-align: center; padding: 40px; color: var(--text-muted);">
             No historical allotment checks recorded yet. Run a check from the Dashboard to see results here.
           </td>
         </tr>
@@ -57,11 +57,20 @@ const History = {
       if (r.status === "CHECK_FAILED") statusBadge = "badge-danger";
       if (r.status === "MANUAL_VERIFICATION_REQUIRED") statusBadge = "badge-warning";
 
+      const regLower = r.registrar_name.toLowerCase();
+      let regBadge = "badge-muted";
+      if (regLower.includes("kfin")) regBadge = "badge-kfin";
+      else if (regLower.includes("mufg")) regBadge = "badge-mufg";
+      else if (regLower.includes("bigshare")) regBadge = "badge-bigshare";
+
+      const serverInfo = r.successful_server || r.server_attempted || r.source_url || '—';
+
       return `
         <tr>
           <td><span class="mono-text" style="font-size: 0.8rem;">${window.formatDateTime(r.checked_at || r.created_at)}</span></td>
           <td><strong>${r.ipo_name}</strong></td>
-          <td><span class="badge ${r.registrar_name.toLowerCase().includes('kfin') ? 'badge-kfin' : 'badge-mufg'}">${r.registrar_name}</span></td>
+          <td><span class="badge ${regBadge}">${r.registrar_name}</span></td>
+          <td><span class="mono-text text-muted" style="font-size: 0.78rem;">${serverInfo}</span></td>
           <td>${r.profile_name || 'Profile'}</td>
           <td><span class="mono-text">${r.masked_pan}</span></td>
           <td><span class="badge ${statusBadge}">${r.status}</span></td>

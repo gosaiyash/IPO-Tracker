@@ -27,7 +27,8 @@ class BrowserManager:
         return self._browser.new_context(
             user_agent=CHROME_USER_AGENT,
             viewport={"width": 1366, "height": 768},
-            locale="en-US"
+            locale="en-US",
+            ignore_https_errors=True
         )
 
     def close(self):

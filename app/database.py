@@ -29,3 +29,28 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def apply_schema_migrations(eng):
+    """Safely apply schema migrations for new columns without data loss."""
+    try:
+        with eng.connect() as conn:
+            cursor = conn.connection.cursor()
+            cursor.execute("PRAGMA table_info(allotment_checks)")
+            columns = [row[1] for row in cursor.fetchall()]
+            
+            new_cols = [
+                ("registrar_id", "INTEGER"),
+                ("server_attempted", "VARCHAR(200)"),
+                ("successful_server", "VARCHAR(200)"),
+                ("attempt_count", "INTEGER DEFAULT 1"),
+                ("started_at", "DATETIME"),
+                ("completed_at", "DATETIME"),
+            ]
+            for col_name, col_type in new_cols:
+                if columns and col_name not in columns:
+                    cursor.execute(f"ALTER TABLE allotment_checks ADD COLUMN {col_name} {col_type}")
+            conn.connection.commit()
+            cursor.close()
+    except Exception:
+        pass
+

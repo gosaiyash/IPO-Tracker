@@ -18,6 +18,14 @@ class AllotmentCheck(Base):
     ipo_id = Column(Integer, ForeignKey("ipos.id", ondelete="CASCADE"), nullable=False, index=True)
     job_order = Column(Integer, default=0, nullable=False)
     
+    # Fallback metadata
+    registrar_id = Column(Integer, ForeignKey("registrars.id", ondelete="SET NULL"), nullable=True, index=True)
+    server_attempted = Column(String(200), nullable=True)
+    successful_server = Column(String(200), nullable=True)
+    attempt_count = Column(Integer, default=1, nullable=False)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    
     # Classification: ALLOTTED, NOT_ALLOTTED, PENDING, MANUAL_VERIFICATION_REQUIRED, CHECK_FAILED, UNKNOWN, INTERRUPTED
     status = Column(String(40), default="PENDING", nullable=False, index=True)
     result_details = Column(Text, nullable=True) # JSON or sanitized summary
@@ -30,3 +38,5 @@ class AllotmentCheck(Base):
     batch = relationship("CheckBatch", back_populates="checks")
     pan_profile = relationship("PanProfile", back_populates="checks")
     ipo = relationship("Ipo", back_populates="checks")
+    registrar = relationship("Registrar")
+

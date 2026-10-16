@@ -65,7 +65,7 @@
       <header class="topbar">
         <div class="topbar-title">
           <h1 id="page-title">Dashboard</h1>
-          <p id="page-subtitle">Track and verify IPO allotment across KFintech and MUFG Intime</p>
+          <p id="page-subtitle">Track and verify IPO allotment across KFintech, MUFG Intime, and Bigshare Services</p>
         </div>
         <div class="topbar-actions">
           <button class="btn btn-primary" id="btn-refresh-ipos">
@@ -92,6 +92,11 @@
                 <span class="sync-badge">MUFG Intime</span>
                 <span class="sync-time" id="mufg-last-sync">Last refreshed: Not yet synced</span>
               </div>
+              <div class="sync-divider"></div>
+              <div class="sync-item" id="bigshare-sync-item">
+                <span class="sync-badge badge-bigshare-title">Bigshare Services</span>
+                <span class="sync-time" id="bigshare-last-sync">Last refreshed: Not yet synced</span>
+              </div>
             </div>
           </div>
 
@@ -106,6 +111,7 @@
                 <option value="">All Registrars</option>
                 <option value="1">KFin Technologies</option>
                 <option value="2">MUFG Intime</option>
+                <option value="3">Bigshare Services</option>
               </select>
               <select id="ipo-sort-select" class="form-select">
                 <option value="recent">Most Recently Refreshed</option>
@@ -122,7 +128,7 @@
                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
               </div>
               <h3>No IPO Listings Loaded</h3>
-              <p>Click "Refresh IPO List" above to retrieve live IPO options from KFintech and MUFG Intime.</p>
+              <p>Click "Refresh IPO List" above to retrieve live IPO options from KFintech, MUFG Intime, and Bigshare Services.</p>
             </div>
           </div>
         </section>
@@ -229,6 +235,7 @@
                     <th>Profile</th>
                     <th>Masked PAN</th>
                     <th>Result Status</th>
+                    <th>Server Used</th>
                     <th>Details</th>
                     <th>Checked At</th>
                   </tr>
@@ -262,6 +269,7 @@
                     <th>Checked At</th>
                     <th>IPO Name</th>
                     <th>Registrar</th>
+                    <th>Server Used</th>
                     <th>Profile</th>
                     <th>Masked PAN</th>
                     <th>Status</th>

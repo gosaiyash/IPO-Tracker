@@ -162,8 +162,16 @@ const Checks = {
   },
 
   renderBatchStatus(data) {
-    document.getElementById("batch-ipo-name").innerText = data.ipo_name;
-    document.getElementById("batch-registrar-badge").innerText = data.registrar_name;
+    const regBadge = document.getElementById("batch-registrar-badge");
+    if (regBadge) {
+      regBadge.innerText = data.registrar_name;
+      const regLower = data.registrar_name.toLowerCase();
+      regBadge.className = "badge";
+      if (regLower.includes("kfin")) regBadge.classList.add("badge-kfin");
+      else if (regLower.includes("mufg")) regBadge.classList.add("badge-mufg");
+      else if (regLower.includes("bigshare")) regBadge.classList.add("badge-bigshare");
+      else regBadge.classList.add("badge-accent");
+    }
     document.getElementById("batch-id-text").innerText = data.id.slice(0, 8);
 
     // Metrics
@@ -205,7 +213,7 @@ const Checks = {
     }
 
     if (checks.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">No checks match this filter.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No checks match this filter.</td></tr>`;
       return;
     }
 
@@ -217,11 +225,14 @@ const Checks = {
       if (c.status === "MANUAL_VERIFICATION_REQUIRED") statusBadge = "badge-warning";
       if (c.status === "RUNNING") statusBadge = "badge-accent";
 
+      const serverInfo = c.successful_server || c.server_attempted || '—';
+
       return `
         <tr>
           <td><strong>${c.profile_name || "Profile"}</strong></td>
           <td><span class="mono-text">${c.masked_pan}</span></td>
           <td><span class="badge ${statusBadge}">${c.status}</span></td>
+          <td><span style="font-size: 0.78rem;" class="text-muted mono-text">${serverInfo}</span></td>
           <td><span style="font-size: 0.82rem;">${c.result_details || c.sanitized_error || '—'}</span></td>
           <td><span class="text-muted" style="font-size: 0.8rem;">${window.formatTime(c.checked_at)}</span></td>
         </tr>

@@ -23,6 +23,7 @@ from app.models.ipo import Ipo
 from app.automation.browser_manager import BrowserManager
 from app.automation.kfin_adapter import KFinRegistrarAdapter
 from app.automation.mufg_adapter import MufgIntimeRegistrarAdapter
+from app.automation.bigshare_adapter import BigshareRegistrarAdapter
 from app.automation.base_adapter import AllotmentStatus, AllotmentResult
 from app.services.pan_service import PanService
 from app.services.settings_service import SettingsService
@@ -111,6 +112,17 @@ class JobWorker:
             if not batch:
                 return
 
+            if batch.status == "CANCELLED":
+                # Already cancelled before worker started
+                remaining = db.query(AllotmentCheck).filter(
+                    AllotmentCheck.batch_id == batch_id,
+                    AllotmentCheck.status == "PENDING"
+                ).all()
+                for r in remaining:
+                    r.status = "CANCELLED"
+                db.commit()
+                return
+
             batch.status = "RUNNING"
             batch.started_at = datetime.now(timezone.utc)
             db.commit()
@@ -134,6 +146,8 @@ class JobWorker:
                 adapter = KFinRegistrarAdapter()
             elif registrar.slug == "mufg":
                 adapter = MufgIntimeRegistrarAdapter()
+            elif registrar.slug == "bigshare":
+                adapter = BigshareRegistrarAdapter()
             else:
                 batch.status = "CHECK_FAILED"
                 db.commit()
@@ -151,18 +165,19 @@ class JobWorker:
             for check in checks:
                 # Check for cancellation
                 with WorkerState._lock:
-                    if WorkerState.is_cancelled:
-                        batch.status = "CANCELLED"
-                        batch.completed_at = datetime.now(timezone.utc)
-                        # Mark remaining checks as CANCELLED
-                        remaining = db.query(AllotmentCheck).filter(
-                            AllotmentCheck.batch_id == batch_id,
-                            AllotmentCheck.status == "PENDING"
-                        ).all()
-                        for r in remaining:
-                            r.status = "CANCELLED"
-                        db.commit()
-                        break
+                    cancelled = WorkerState.is_cancelled
+                if cancelled or batch.status == "CANCELLED":
+                    batch.status = "CANCELLED"
+                    batch.completed_at = datetime.now(timezone.utc)
+                    # Mark remaining checks as CANCELLED
+                    remaining = db.query(AllotmentCheck).filter(
+                        AllotmentCheck.batch_id == batch_id,
+                        AllotmentCheck.status == "PENDING"
+                    ).all()
+                    for r in remaining:
+                        r.status = "CANCELLED"
+                    db.commit()
+                    break
 
                 # Handle pause
                 while True:
@@ -178,13 +193,16 @@ class JobWorker:
 
                 # Execute check
                 check.status = "RUNNING"
+                check.started_at = datetime.now(timezone.utc)
+                check.registrar_id = registrar.id
                 db.commit()
 
                 profile = db.query(PanProfile).filter(PanProfile.id == check.pan_profile_id).first()
                 if not profile:
                     check.status = AllotmentStatus.CHECK_FAILED
                     check.sanitized_error = "Associated PAN profile no longer exists."
-                    check.checked_at = datetime.now(timezone.utc)
+                    check.completed_at = datetime.now(timezone.utc)
+                    check.checked_at = check.completed_at
                     batch.failed_jobs += 1
                     db.commit()
                     continue
@@ -195,14 +213,15 @@ class JobWorker:
                 except Exception as e:
                     check.status = AllotmentStatus.CHECK_FAILED
                     check.sanitized_error = "Failed to decrypt PAN profile key."
-                    check.checked_at = datetime.now(timezone.utc)
+                    check.completed_at = datetime.now(timezone.utc)
+                    check.checked_at = check.completed_at
                     batch.failed_jobs += 1
                     db.commit()
                     continue
 
-                # User requirement: whenever result is UNKNOWN, retry up to 2 times
-                # (total 3 attempts) before moving to next PAN.
-                max_retries = 2
+                # Bigshare handles its 3-server fallback sequence internally.
+                # For KFin/MUFG, retry UNKNOWN up to 2 times (total 3 attempts).
+                max_retries = 0 if registrar.slug == "bigshare" else 2
                 attempt = 0
                 final_result: Optional[AllotmentResult] = None
 
@@ -259,16 +278,20 @@ class JobWorker:
                     )
 
                 check.status = final_result.status
+                check.completed_at = datetime.now(timezone.utc)
+                check.checked_at = check.completed_at
+                check.server_attempted = final_result.server_attempted or registrar.name
+                check.successful_server = final_result.successful_server or (registrar.base_url if final_result.status in (AllotmentStatus.ALLOTTED, AllotmentStatus.NOT_ALLOTTED) else None)
+                check.attempt_count = final_result.attempt_count or attempt
+                check.error_category = final_result.error_category
+                check.sanitized_error = final_result.sanitized_error
+                check.source_url = final_result.source_url or registrar.base_url
+
                 if final_result.status == AllotmentStatus.UNKNOWN and attempt > 1:
                     base_msg = final_result.result_details or final_result.sanitized_error or "Unknown response from registrar"
                     check.result_details = f"{base_msg} (Retried {attempt-1} time{'s' if attempt > 2 else ''})"
                 else:
                     check.result_details = final_result.result_details
-
-                check.error_category = final_result.error_category
-                check.sanitized_error = final_result.sanitized_error
-                check.source_url = final_result.source_url
-                check.checked_at = datetime.now(timezone.utc)
 
                 if final_result.status == AllotmentStatus.CHECK_FAILED:
                     batch.failed_jobs += 1

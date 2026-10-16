@@ -13,6 +13,7 @@ from app.models.ipo import Ipo
 from app.automation.browser_manager import BrowserManager
 from app.automation.kfin_adapter import KFinRegistrarAdapter
 from app.automation.mufg_adapter import MufgIntimeRegistrarAdapter
+from app.automation.bigshare_adapter import BigshareRegistrarAdapter
 from app.automation.base_adapter import DiscoveredIpo
 from app.schemas.ipo_schema import RefreshSummaryResponse, RegistrarSummary
 
@@ -67,6 +68,16 @@ class IpoService:
             )
             db.add(mufg)
 
+        bigshare = db.query(Registrar).filter(Registrar.slug == "bigshare").first()
+        if not bigshare:
+            bigshare = Registrar(
+                name="Bigshare Services",
+                slug="bigshare",
+                base_url="https://ipo.bigshareonline.com/",
+                is_enabled=True
+            )
+            db.add(bigshare)
+
         db.commit()
 
     @staticmethod
@@ -87,8 +98,8 @@ class IpoService:
     @staticmethod
     def refresh_ipo_list(db: Session, headless: bool = True) -> RefreshSummaryResponse:
         """
-        Execute full refresh from both KFin and MUFG independently.
-        Safe against partial failure: failure of one registrar does not wipe the other.
+        Execute full refresh from all three registrars: KFin, MUFG, and Bigshare independently.
+        Safe against partial failure: failure of one registrar does not wipe the others.
         """
         if not IpoRefreshLock.acquire():
             raise RuntimeError("An IPO refresh job is already in progress. Please wait.")
@@ -100,6 +111,7 @@ class IpoService:
         IpoService.initialize_registrars(db)
         kfin_reg = db.query(Registrar).filter(Registrar.slug == "kfin").first()
         mufg_reg = db.query(Registrar).filter(Registrar.slug == "mufg").first()
+        bigshare_reg = db.query(Registrar).filter(Registrar.slug == "bigshare").first()
 
         browser_manager = BrowserManager(headless=headless)
         try:
@@ -129,20 +141,32 @@ class IpoService:
             if mufg_summary.last_refresh_status == "SUCCESS":
                 overall_successes += 1
 
+            # --- 3. Bigshare Services Refresh ---
+            bigshare_summary = IpoService._refresh_single_registrar(
+                db=db,
+                registrar=bigshare_reg,
+                adapter=BigshareRegistrarAdapter(),
+                browser_manager=browser_manager,
+                now=now
+            )
+            summaries.append(bigshare_summary)
+            if bigshare_summary.last_refresh_status == "SUCCESS":
+                overall_successes += 1
+
         finally:
             browser_manager.close()
             IpoRefreshLock.release()
 
         # Determine overall status
-        if overall_successes == 2:
+        if overall_successes == 3:
             status = "SUCCESS"
-            message = "Successfully refreshed IPO listings from both KFin Technologies and MUFG Intime."
-        elif overall_successes == 1:
+            message = "Successfully refreshed IPO listings from KFin Technologies, MUFG Intime, and Bigshare Services."
+        elif overall_successes > 0:
             status = "PARTIAL"
-            message = "Refreshed IPO listings from one registrar, while the other registrar encountered an error. Previous listings preserved."
+            message = f"Refreshed IPO listings from {overall_successes} of 3 registrars. Other cached listings preserved."
         else:
             status = "FAILED"
-            message = "Failed to refresh listings from both registrars. All existing cached records remain intact."
+            message = "Failed to refresh listings from all registrars. All existing cached records remain intact."
 
         return RefreshSummaryResponse(
             status=status,

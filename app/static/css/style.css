@@ -395,6 +395,16 @@ body {
   color: #fb923c;
 }
 
+.badge-bigshare {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.badge-bigshare-title {
+  background-color: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
 .badge-success {
   background-color: var(--color-success-bg);
   color: var(--color-success);

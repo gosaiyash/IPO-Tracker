@@ -31,12 +31,17 @@ class CheckItemResponse(BaseModel):
     error_category: Optional[str] = None
     sanitized_error: Optional[str] = None
     source_url: Optional[str] = None
+    server_attempted: Optional[str] = None
+    successful_server: Optional[str] = None
+    attempt_count: int = 1
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
     checked_at: Optional[datetime] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
 
-    @field_serializer("checked_at", "created_at", check_fields=False)
+    @field_serializer("checked_at", "created_at", "started_at", "completed_at", check_fields=False)
     def serialize_dates(self, v: Optional[datetime]) -> Optional[str]:
         return serialize_utc_datetime(v)
 

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.config import settings
-from app.database import engine, Base, SessionLocal
+from app.database import engine, Base, SessionLocal, apply_schema_migrations
 from app.services.encryption_service import encryption_service
 from app.services.ipo_service import IpoService
 from app.workers.job_worker import JobWorker
@@ -28,8 +28,9 @@ async def lifespan(app: FastAPI):
     # 1. Initialize encryption master key (DPAPI)
     encryption_service.initialize_keys(allow_create=True)
     
-    # 2. Initialize database schema
+    # 2. Initialize database schema & safe migrations
     Base.metadata.create_all(bind=engine)
+    apply_schema_migrations(engine)
     
     # 3. Seed initial registrars and recover interrupted batches
     db = SessionLocal()
