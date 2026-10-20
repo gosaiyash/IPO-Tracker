@@ -210,17 +210,39 @@ def test_check_single_server_http_403_raises_non_recoverable(adapter):
     with pytest.raises(NonRecoverableError):
         adapter._check_single_server(mock_page, "https://ipo.bigshareonline.com/", "101", "ABCDE1234F", 1)
 
+def test_check_single_server_http_206_raises_recoverable(adapter):
+    mock_page = MagicMock()
+    mock_resp = MagicMock(status=206)
+    mock_page.goto.return_value = mock_resp
+
+    with pytest.raises(RecoverableServerError):
+        adapter._check_single_server(mock_page, "https://ipo.bigshareonline.com/", "101", "ABCDE1234F", 1)
+
 def test_check_single_server_captcha_detected(adapter):
     mock_page = MagicMock()
     mock_page.goto.return_value = MagicMock(status=200)
     mock_page.title.return_value = "IPO Allotment"
 
-    # Captcha iframe is found
-    mock_page.query_selector.side_effect = lambda sel: MagicMock() if "recaptcha" in sel else None
+    # Captcha iframe is found and visible
+    mock_page.query_selector.side_effect = lambda sel: MagicMock(is_visible=lambda: True) if "recaptcha" in sel else None
 
     result = adapter._check_single_server(mock_page, "https://ipo.bigshareonline.com/", "101", "ABCDE1234F", 1)
     assert result.status == AllotmentStatus.MANUAL_VERIFICATION_REQUIRED
     assert result.error_category == "CAPTCHA_CHALLENGE"
+
+def test_check_single_server_invisible_ad_iframe_does_not_trigger_captcha(adapter):
+    mock_page = MagicMock()
+    mock_page.goto.return_value = MagicMock(status=200)
+    mock_page.title.return_value = "IPO Allotment"
+
+    # Ad frame is hidden (is_visible returns False)
+    hidden_iframe = MagicMock(is_visible=lambda: False)
+    mock_page.query_selector_all.return_value = [hidden_iframe]
+    mock_page.query_selector.return_value = None
+    mock_page.wait_for_selector.side_effect = PlaywrightTimeoutError("Form control timeout")
+
+    with pytest.raises(RecoverableServerError):
+        adapter._check_single_server(mock_page, "https://ipo.bigshareonline.com/", "101", "ABCDE1234F", 1)
 
 def test_pan_never_included_in_sanitized_errors_or_results(adapter):
     # Verify that real PAN is never leaked in errors, category, or result details

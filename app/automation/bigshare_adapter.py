@@ -95,11 +95,10 @@ class BigshareRegistrarAdapter(BaseRegistrarAdapter):
     def _fetch_ipo_list_from_server(self, page: Page, server_url: str) -> List[DiscoveredIpo]:
         """Attempt to fetch IPO options from a single specific Bigshare server."""
         try:
-            resp = page.goto(server_url, wait_until="networkidle", timeout=settings.default_timeout_ms)
-            if resp and resp.status >= 500:
-                raise RecoverableServerError(f"Server returned HTTP {resp.status}")
             if resp and resp.status in (403, 429):
                 raise NonRecoverableError(f"Access restricted by Bigshare server (HTTP {resp.status})")
+            if resp and (resp.status >= 500 or resp.status == 206):
+                raise RecoverableServerError(f"Server returned HTTP {resp.status}")
         except PlaywrightTimeoutError:
             raise RecoverableServerError(f"Connection timeout navigating to {server_url}")
         except Exception as e:
@@ -234,10 +233,10 @@ class BigshareRegistrarAdapter(BaseRegistrarAdapter):
             # 1. Navigate to server
             try:
                 resp = page.goto(server_url, wait_until="networkidle", timeout=settings.default_timeout_ms)
-                if resp and resp.status >= 500:
-                    raise RecoverableServerError(f"HTTP {resp.status} on {server_url}")
                 if resp and resp.status in (403, 429):
                     raise NonRecoverableError(f"HTTP {resp.status} access denied on {server_url}")
+                if resp and (resp.status >= 500 or resp.status == 206):
+                    raise RecoverableServerError(f"HTTP {resp.status} on {server_url}")
             except PlaywrightTimeoutError:
                 raise RecoverableServerError(f"Navigation timed out on {server_url}")
             except Exception as e:
@@ -250,8 +249,28 @@ class BigshareRegistrarAdapter(BaseRegistrarAdapter):
             if any(term in title for term in ["rejected", "blocked", "access denied"]):
                 raise NonRecoverableError("Access rejected by Bigshare WAF/security policy.")
 
-            # Check for CAPTCHA
-            if page.query_selector("iframe[src*='recaptcha'], iframe[src*='turnstile'], [id*='captcha' i]"):
+            # Check for active, visible CAPTCHA challenge (excluding invisible background ad frames like recaptcha/api2/aframe)
+            captcha_candidates = []
+            if hasattr(page, "query_selector_all"):
+                candidates = page.query_selector_all(
+                    "iframe[src*='recaptcha']:not([src*='aframe']), "
+                    "iframe[src*='turnstile'], "
+                    "iframe[src*='challenges.cloudflare.com'], "
+                    "[id*='captcha' i]"
+                )
+                if isinstance(candidates, (list, tuple)):
+                    captcha_candidates.extend(candidates)
+            if not captcha_candidates and hasattr(page, "query_selector"):
+                single = page.query_selector(
+                    "iframe[src*='recaptcha']:not([src*='aframe']), "
+                    "iframe[src*='turnstile'], "
+                    "iframe[src*='challenges.cloudflare.com'], "
+                    "[id*='captcha' i]"
+                )
+                if single:
+                    captcha_candidates.append(single)
+
+            if any(el.is_visible() if hasattr(el, "is_visible") else True for el in captcha_candidates):
                 return AllotmentResult(
                     status=AllotmentStatus.MANUAL_VERIFICATION_REQUIRED,
                     error_category="CAPTCHA_CHALLENGE",

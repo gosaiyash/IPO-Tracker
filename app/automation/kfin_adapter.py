@@ -88,8 +88,28 @@ class KFinRegistrarAdapter(BaseRegistrarAdapter):
                 source_url=self.base_url
             )
 
-        # Check for captcha or verification challenge
-        if page.query_selector("iframe[src*='recaptcha'], iframe[src*='turnstile'], [id*='captcha' i]"):
+        # Check for active, visible CAPTCHA challenge
+        captcha_candidates = []
+        if hasattr(page, "query_selector_all"):
+            candidates = page.query_selector_all(
+                "iframe[src*='recaptcha']:not([src*='aframe']), "
+                "iframe[src*='turnstile'], "
+                "iframe[src*='challenges.cloudflare.com'], "
+                "[id*='captcha' i]"
+            )
+            if isinstance(candidates, (list, tuple)):
+                captcha_candidates.extend(candidates)
+        if not captcha_candidates and hasattr(page, "query_selector"):
+            single = page.query_selector(
+                "iframe[src*='recaptcha']:not([src*='aframe']), "
+                "iframe[src*='turnstile'], "
+                "iframe[src*='challenges.cloudflare.com'], "
+                "[id*='captcha' i]"
+            )
+            if single:
+                captcha_candidates.append(single)
+
+        if any(el.is_visible() if hasattr(el, "is_visible") else True for el in captcha_candidates):
             return AllotmentResult(
                 status=AllotmentStatus.MANUAL_VERIFICATION_REQUIRED,
                 error_category="CAPTCHA_CHALLENGE",
